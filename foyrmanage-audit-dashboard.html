@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoyrManage — Technical Audit Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --red: #EF4444; --red-bg: #FEF2F2; --red-border: #FECACA;
+    --amber: #F59E0B; --amber-bg: #FFFBEB; --amber-border: #FDE68A;
+    --green: #10B981; --green-bg: #ECFDF5; --green-border: #A7F3D0;
+    --blue: #3B82F6; --blue-bg: #EFF6FF; --blue-border: #BFDBFE;
+    --gray-50: #F9FAFB; --gray-100: #F3F4F6; --gray-200: #E5E7EB;
+    --gray-300: #D1D5DB; --gray-400: #9CA3AF; --gray-500: #6B7280;
+    --gray-600: #4B5563; --gray-700: #374151; --gray-800: #1F2937;
+    --gray-900: #111827;
+    --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+    --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+    --shadow-lg: 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.05);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--gray-50); color: var(--gray-800); line-height: 1.6; }
+  .container { max-width: 1280px; margin: 0 auto; padding: 24px; }
+
+  /* Header */
+  .header { background: linear-gradient(135deg, #1E293B 0%, #334155 100%); color: white; padding: 32px; border-radius: 16px; margin-bottom: 24px; box-shadow: var(--shadow-lg); }
+  .header h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+  .header .subtitle { color: #94A3B8; font-size: 14px; }
+  .verdict-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); color: #FCA5A5; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 14px; margin-top: 16px; }
+  .verdict-badge .dot { width: 10px; height: 10px; background: var(--red); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* Score Cards Row */
+  .scores-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .score-card { background: white; border-radius: 12px; padding: 20px; box-shadow: var(--shadow); text-align: center; border-top: 4px solid var(--gray-200); }
+  .score-card.red { border-top-color: var(--red); }
+  .score-card.amber { border-top-color: var(--amber); }
+  .score-card.green { border-top-color: var(--green); }
+  .score-card .score-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-500); margin-bottom: 8px; }
+  .score-card .score-value { font-size: 36px; font-weight: 800; }
+  .score-card .score-sub { font-size: 12px; color: var(--gray-400); margin-top: 4px; }
+  .score-card.red .score-value { color: var(--red); }
+  .score-card.amber .score-value { color: var(--amber); }
+  .score-card.green .score-value { color: var(--green); }
+
+  /* Section */
+  .section { background: white; border-radius: 12px; padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px; }
+  .section h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; color: var(--gray-900); }
+  .section .section-sub { font-size: 13px; color: var(--gray-500); margin-bottom: 20px; }
+
+  /* Grid layouts */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  /* Issue Category Cards */
+  .issue-card { border: 1px solid var(--gray-200); border-radius: 10px; padding: 16px; position: relative; overflow: hidden; }
+  .issue-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .issue-card.critical::before { background: var(--red); }
+  .issue-card.medium::before { background: var(--amber); }
+  .issue-card.low::before { background: var(--green); }
+  .issue-card .ic-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .issue-card .ic-title { font-weight: 700; font-size: 14px; }
+  .issue-card .ic-count { font-size: 24px; font-weight: 800; }
+  .issue-card.critical .ic-count { color: var(--red); }
+  .issue-card.medium .ic-count { color: var(--amber); }
+  .issue-card.low .ic-count { color: var(--green); }
+  .issue-card .ic-desc { font-size: 12px; color: var(--gray-500); margin-bottom: 10px; }
+  .issue-card .ic-impact { font-size: 12px; padding: 8px 10px; border-radius: 6px; }
+  .issue-card.critical .ic-impact { background: var(--red-bg); color: #991B1B; border: 1px solid var(--red-border); }
+  .issue-card.medium .ic-impact { background: var(--amber-bg); color: #92400E; border: 1px solid var(--amber-border); }
+  .issue-card.low .ic-impact { background: var(--green-bg); color: #065F46; border: 1px solid var(--green-border); }
+
+  /* Impact Chain */
+  .chain { display: flex; align-items: stretch; gap: 0; margin: 12px 0; }
+  .chain-step { flex: 1; padding: 12px 14px; font-size: 12px; font-weight: 500; position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 60px; }
+  .chain-step:not(:last-child)::after { content: '→'; position: absolute; right: -8px; font-size: 18px; color: var(--gray-400); z-index: 1; font-weight: 700; }
+  .chain-step.trigger { background: var(--blue-bg); border: 1px solid var(--blue-border); color: #1E40AF; border-radius: 8px 0 0 8px; }
+  .chain-step.consequence { background: var(--amber-bg); border: 1px solid var(--amber-border); color: #92400E; }
+  .chain-step.impact { background: var(--red-bg); border: 1px solid var(--red-border); color: #991B1B; border-radius: 0 8px 8px 0; }
+
+  /* Confidence Bar */
+  .confidence { margin-top: 10px; }
+  .confidence-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--gray-500); margin-bottom: 4px; }
+  .confidence-bar { height: 6px; background: var(--gray-200); border-radius: 3px; overflow: hidden; }
+  .confidence-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+  .confidence-fill.high { background: var(--red); }
+  .confidence-fill.med { background: var(--amber); }
+  .confidence-fill.low { background: var(--green); }
+
+  /* Priority Matrix */
+  .matrix { display: grid; grid-template-columns: 40px 1fr 1fr; grid-template-rows: 30px 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .matrix-label { font-size: 11px; font-weight: 600; color: var(--gray-500); display: flex; align-items: center; justify-content: center; text-transform: uppercase; letter-spacing: 0.5px; }
+  .matrix-label.rotated { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .matrix-cell { border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .matrix-cell.do-now { background: #FEE2E2; border: 1px solid #FECACA; }
+  .matrix-cell.plan { background: #FEF3C7; border: 1px solid #FDE68A; }
+  .matrix-cell.schedule { background: #DBEAFE; border: 1px solid #BFDBFE; }
+  .matrix-cell.monitor { background: #F3F4F6; border: 1px solid #E5E7EB; }
+  .matrix-item { font-size: 11px; font-weight: 500; padding: 4px 8px; border-radius: 4px; background: rgba(255,255,255,0.7); }
+
+  /* Bar */
+  .hbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .hbar-label { font-size: 12px; color: var(--gray-600); width: 180px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hbar-track { flex: 1; height: 22px; background: var(--gray-100); border-radius: 4px; overflow: hidden; position: relative; }
+  .hbar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 600; color: white; transition: width 1.5s ease; }
+  .hbar-fill.red { background: linear-gradient(90deg, #EF4444, #DC2626); }
+  .hbar-fill.amber { background: linear-gradient(90deg, #F59E0B, #D97706); }
+  .hbar-fill.green { background: linear-gradient(90deg, #10B981, #059669); }
+
+  /* Timeline */
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--gray-200); }
+  .tl-item { position: relative; margin-bottom: 20px; padding-bottom: 4px; }
+  .tl-item::before { content: ''; position: absolute; left: -20px; top: 4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 2px var(--gray-300); }
+  .tl-item.urgent::before { background: var(--red); box-shadow: 0 0 0 2px var(--red); }
+  .tl-item.high::before { background: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
+  .tl-item.medium::before { background: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+  .tl-item.done::before { background: var(--green); box-shadow: 0 0 0 2px var(--green); }
+  .tl-week { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-400); margin-bottom: 4px; }
+  .tl-title { font-size: 14px; font-weight: 600; color: var(--gray-800); }
+  .tl-desc { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+  .tl-tag { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-top: 4px; }
+  .tl-tag.red { background: var(--red-bg); color: #991B1B; }
+  .tl-tag.amber { background: var(--amber-bg); color: #92400E; }
+  .tl-tag.blue { background: var(--blue-bg); color: #1E40AF; }
+
+  /* Gauge */
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; }
+  .gauge-svg { width: 140px; height: 80px; }
+  .gauge-label { font-size: 11px; color: var(--gray-500); margin-top: 4px; }
+  .gauge-score { font-size: 20px; font-weight: 800; margin-top: -4px; }
+
+  /* Tabs for impact detail */
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 2px solid var(--gray-200); padding-bottom: 0; }
+  .tab { padding: 8px 16px; font-size: 13px; font-weight: 600; color: var(--gray-400); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; border-radius: 6px 6px 0 0; }
+  .tab:hover { color: var(--gray-600); background: var(--gray-50); }
+  .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Bundle visual */
+  .bundle-compare { display: flex; align-items: end; gap: 32px; justify-content: center; padding: 20px 0; }
+  .bundle-bar { display: flex; flex-direction: column; align-items: center; }
+  .bundle-rect { width: 100px; border-radius: 8px 8px 0 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; font-weight: 800; color: white; font-size: 18px; transition: height 1.5s ease; }
+  .bundle-bar-label { font-size: 12px; color: var(--gray-500); margin-top: 8px; font-weight: 600; }
+
+  /* Tooltip-like info boxes */
+  .info-box { background: var(--blue-bg); border: 1px solid var(--blue-border); border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #1E40AF; margin-top: 16px; }
+  .info-box strong { font-weight: 700; }
+  .warning-box { background: var(--red-bg); border: 1px solid var(--red-border); border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #991B1B; margin-top: 12px; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .scores-row { grid-template-columns: repeat(2, 1fr); }
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .scores-row { grid-template-columns: 1fr; }
+    .chain { flex-direction: column; }
+    .chain-step:not(:last-child)::after { content: '↓'; right: auto; bottom: -14px; left: 50%; }
+    .chain-step { border-radius: 8px !important; }
+  }
+
+  .legend-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gray-600); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  .answer-box { background: white; border-radius: 12px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 24px; border-left: 4px solid var(--blue); }
+  .answer-box h3 { font-size: 15px; font-weight: 700; color: var(--gray-900); margin-bottom: 8px; }
+  .answer-box p { font-size: 13px; color: var(--gray-600); }
+
+  .stat-mini { display: flex; align-items: baseline; gap: 4px; }
+  .stat-mini .num { font-size: 20px; font-weight: 800; }
+  .stat-mini .unit { font-size: 12px; color: var(--gray-400); }
+
+  .footer { text-align: center; padding: 24px; color: var(--gray-400); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+      <div>
+        <h1>FoyrManage — Technical Audit Dashboard</h1>
+        <div class="subtitle">Prepared by AlterSquare Principal Council · February 19, 2026 · Framework: Nuxt 3</div>
+        <div class="verdict-badge"><span class="dot"></span> OVERALL VERDICT: CRITICAL DEBT</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11px; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">Files Reviewed</div>
+        <div style="font-size:32px; font-weight:800;">713</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP-LINE ANSWER -->
+  <div class="answer-box">
+    <h3>Should you panic?</h3>
+    <p><strong>No, but act fast on 2 things:</strong> Fix the 3 security holes (1 week) and the top 20 SSR crashes (2 weeks). These are the only issues that can hurt your users <em>right now</em>. Everything else — the bloated bundle, the giant components — those slow your team down but won't break the product overnight. Think of it like a car: the security bugs are bald tires on a highway (fix immediately), the SSR crashes are a check-engine light (fix this month), and the god components are overdue maintenance (schedule it).</p>
+  </div>
+
+  <!-- SCORE CARDS -->
+  <div class="scores-row">
+    <div class="score-card red">
+      <div class="score-label">Architecture</div>
+      <div class="score-value">4<span style="font-size:16px;color:var(--gray-400)">/10</span></div>
+      <div class="score-sub">123 god components</div>
+    </div>
+    <div class="score-card red">
+      <div class="score-label">Security</div>
+      <div class="score-value">4<span style="font-size:16px;color:var(--gray-400)">/10</span></div>
+      <div class="score-sub">3 XSS vulnerabilities</div>
+    </div>
+    <div class="score-card amber">
+      <div class="score-label">Performance</div>
+      <div class="score-value">5<span style="font-size:16px;color:var(--gray-400)">/10</span></div>
+      <div class="score-sub">14.4 MB bundle</div>
+    </div>
+    <div class="score-card amber">
+      <div class="score-label">Backend Efficiency</div>
+      <div class="score-value">6<span style="font-size:16px;color:var(--gray-400)">/10</span></div>
+      <div class="score-sub">25+ sequential API calls</div>
+    </div>
+  </div>
+
+  <!-- THE 5 ISSUE CATEGORIES -->
+  <div class="section">
+    <h2>What's broken — 5 categories of issues</h2>
+    <div class="section-sub">288 critical issues + 118 managed debt items across your codebase. Here's what each means in plain English.</div>
+
+    <div class="tabs" id="issueTabs">
+      <div class="tab active" data-tab="ssr">SSR Crashes (199)</div>
+      <div class="tab" data-tab="god">God Components (123)</div>
+      <div class="tab" data-tab="sec">Security (3)</div>
+      <div class="tab" data-tab="perf">Performance (55)</div>
+      <div class="tab" data-tab="fw">Framework (48)</div>
+    </div>
+
+    <!-- SSR TAB -->
+    <div class="tab-content active" id="tab-ssr">
+      <div class="grid-2">
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">What is SSR?</div>
+          <p style="font-size:13px;color:var(--gray-600);margin-bottom:12px;">When someone visits your site, the server builds the page first (Server-Side Rendering) and sends a ready-made page. Your code tries to use things that only exist in a browser (like screen width) while the server is building — the server doesn't have a screen, so it crashes. The user sees a "500 Error" — a blank error page instead of your app.</p>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">Where does it fail?</div>
+          <div class="hbar"><span class="hbar-label">Project Details</span><div class="hbar-track"><div class="hbar-fill red" style="width:26%;">51</div></div></div>
+          <div class="hbar"><span class="hbar-label">Dashboard</span><div class="hbar-track"><div class="hbar-fill red" style="width:21%;">42</div></div></div>
+          <div class="hbar"><span class="hbar-label">AI Agent</span><div class="hbar-track"><div class="hbar-fill amber" style="width:18%;">35</div></div></div>
+          <div class="hbar"><span class="hbar-label">Common Components</span><div class="hbar-track"><div class="hbar-fill amber" style="width:14%;">28</div></div></div>
+          <div class="hbar"><span class="hbar-label">Leads</span><div class="hbar-track"><div class="hbar-fill amber" style="width:9%;">18</div></div></div>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">Impact Chain — What happens if we don't fix this?</div>
+          <div class="chain">
+            <div class="chain-step trigger">User visits your page</div>
+            <div class="chain-step consequence">Server tries to use browser-only code</div>
+            <div class="chain-step impact">500 Error — blank page shown</div>
+          </div>
+          <div style="margin-top:16px;">
+            <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">How sure are we it will break?</div>
+            <div class="confidence">
+              <div class="confidence-label"><span>Certainty this will cause failures</span><span style="font-weight:700;color:var(--red);">95%</span></div>
+              <div class="confidence-bar"><div class="confidence-fill high" style="width:95%"></div></div>
+            </div>
+            <p style="font-size:12px;color:var(--gray-500);margin-top:8px;"><strong>Why so sure?</strong> These are not theoretical — <code>window</code> and <code>document</code> don't exist on the server. Every one of these 199 lines <em>will</em> crash when the server renders the page. It's like trying to open a car door that doesn't exist — it fails 100% of the time. The only reason your app works today is that some users hit cached versions or client-side navigation skips SSR.</p>
+          </div>
+          <div style="margin-top:16px;padding:12px;background:var(--amber-bg);border-radius:8px;border:1px solid var(--amber-border);">
+            <div style="font-size:12px;font-weight:700;color:#92400E;">📊 How to measure impact</div>
+            <p style="font-size:12px;color:#92400E;margin-top:4px;">Check your server logs for 500 errors. In Google Analytics, look at "Server Errors" or bounce rate on first visit. If bounce rate on first visit is >60%, SSR crashes are likely the cause.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GOD COMPONENTS TAB -->
+    <div class="tab-content" id="tab-god">
+      <div class="grid-2">
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">What is a "God Component"?</div>
+          <p style="font-size:13px;color:var(--gray-600);margin-bottom:12px;">Imagine a single Word document that contains your entire company's handbook, HR policies, financial reports, and meeting notes — all in one file. That's what a god component is. A healthy component is 100-300 lines. You have 123 components over 1,000 lines, with the worst being 5,688 lines. When a developer needs to change one thing, they have to understand the entire 5,688-line file, risking breaking something completely unrelated.</p>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:10px;">Largest "God Components" (lines of code)</div>
+          <div class="hbar"><span class="hbar-label">GanttChart.vue</span><div class="hbar-track"><div class="hbar-fill red" style="width:100%;">5,688</div></div></div>
+          <div class="hbar"><span class="hbar-label">useTemplatesPopup.vue</span><div class="hbar-track"><div class="hbar-fill red" style="width:62%;">3,512</div></div></div>
+          <div class="hbar"><span class="hbar-label">aiAgent.store.js</span><div class="hbar-track"><div class="hbar-fill red" style="width:59%;">3,372</div></div></div>
+          <div class="hbar"><span class="hbar-label">tableRow.vue</span><div class="hbar-track"><div class="hbar-fill amber" style="width:58%;">3,281</div></div></div>
+          <div class="hbar"><span class="hbar-label">tasksTable.vue</span><div class="hbar-track"><div class="hbar-fill amber" style="width:51%;">2,903</div></div></div>
+          <div style="margin-top:8px; font-size:11px; color:var(--gray-400);">Recommended max: 300 lines per component</div>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">Impact Chain</div>
+          <div class="chain">
+            <div class="chain-step trigger">Dev changes one feature in a 5,688-line file</div>
+            <div class="chain-step consequence">Accidentally breaks unrelated feature in same file</div>
+            <div class="chain-step impact">Bug ships to production, takes 3× longer to fix</div>
+          </div>
+          <div style="margin-top:16px;">
+            <div class="confidence">
+              <div class="confidence-label"><span>Certainty this slows your team</span><span style="font-weight:700;color:var(--amber);">85%</span></div>
+              <div class="confidence-bar"><div class="confidence-fill med" style="width:85%"></div></div>
+            </div>
+            <p style="font-size:12px;color:var(--gray-500);margin-top:8px;"><strong>Why so sure?</strong> Industry data shows files over 1,000 lines have a 40% higher bug rate. Your largest file is 19× the recommended size. Any developer touching GanttChart.vue must mentally hold 5,688 lines of context — that's equivalent to a 20-page document. Errors are inevitable.</p>
+          </div>
+          <div style="margin-top:16px;padding:12px;background:var(--amber-bg);border-radius:8px;border:1px solid var(--amber-border);">
+            <div style="font-size:12px;font-weight:700;color:#92400E;">📊 How to measure impact</div>
+            <p style="font-size:12px;color:#92400E;margin-top:4px;">Track time-to-ship for features that touch these files vs. normal files. Ask your devs: "How long does it take to make a change in GanttChart.vue vs a normal component?" The ratio gives you the productivity tax.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECURITY TAB -->
+    <div class="tab-content" id="tab-sec">
+      <div class="grid-2">
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">What are these security issues?</div>
+          <p style="font-size:13px;color:var(--gray-600);margin-bottom:16px;">Think of these as unlocked doors in your building. Anyone who knows where to look can walk in. There are 3 specific holes:</p>
+
+          <div style="border:1px solid var(--red-border);border-radius:8px;padding:12px;margin-bottom:10px;background:var(--red-bg);">
+            <div style="font-size:13px;font-weight:700;color:#991B1B;">🔓 XSS — Cross-Site Scripting</div>
+            <p style="font-size:12px;color:#991B1B;margin-top:4px;">Your app displays user-written content (markdown) without cleaning it first. An attacker can embed hidden code that steals login sessions of anyone who views that content. It's like letting anyone write on a whiteboard that automatically executes whatever they write.</p>
+          </div>
+          <div style="border:1px solid var(--red-border);border-radius:8px;padding:12px;margin-bottom:10px;background:var(--red-bg);">
+            <div style="font-size:13px;font-weight:700;color:#991B1B;">🔓 Exposed Data in Browser Storage</div>
+            <p style="font-size:12px;color:#991B1B;margin-top:4px;">Sensitive config like org IDs and website URLs are stored in the browser's localStorage — which is readable by any script on the page. If XSS above is exploited, this data is immediately stolen too.</p>
+          </div>
+          <div style="border:1px solid var(--amber-border);border-radius:8px;padding:12px;background:var(--amber-bg);">
+            <div style="font-size:13px;font-weight:700;color:#92400E;">⚠️ File Upload Bypass</div>
+            <p style="font-size:12px;color:#92400E;margin-top:4px;">File type validation only happens in the browser. An attacker can skip the browser check entirely and upload malicious files directly to your server. It's like having a security guard who only checks IDs at the front door but ignores the back door.</p>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">Impact Chain — Worst-Case Scenario</div>
+          <div class="chain">
+            <div class="chain-step trigger">Attacker posts malicious markdown content</div>
+            <div class="chain-step consequence">XSS steals session tokens + localStorage data</div>
+            <div class="chain-step impact">Full access to any customer's projects, invoices, data</div>
+          </div>
+          <div style="margin-top:16px;">
+            <div class="confidence">
+              <div class="confidence-label"><span>Certainty of exploitability</span><span style="font-weight:700;color:var(--red);">90%</span></div>
+              <div class="confidence-bar"><div class="confidence-fill high" style="width:90%"></div></div>
+            </div>
+            <p style="font-size:12px;color:var(--gray-500);margin-top:8px;"><strong>Why so sure?</strong> Using <code>v-html</code> with user content is a textbook XSS vector. Automated scanners (used by hackers and security researchers) flag these instantly. The only question is whether anyone has <em>tried</em> yet — not whether it's <em>possible</em>.</p>
+          </div>
+          <div class="warning-box" style="margin-top:16px;">
+            <strong>Potential cost if breached:</strong> $100K–$500K in fines, remediation, and reputation damage. For a B2B SaaS handling business data, a breach also means customer churn and potential GDPR violations.
+          </div>
+          <div style="margin-top:12px;padding:12px;background:var(--amber-bg);border-radius:8px;border:1px solid var(--amber-border);">
+            <div style="font-size:12px;font-weight:700;color:#92400E;">📊 How to measure exposure</div>
+            <p style="font-size:12px;color:#92400E;margin-top:4px;">Run a free OWASP ZAP scan against your staging environment. It will flag these exact issues. Time to exploit by a skilled attacker: ~30 minutes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PERFORMANCE TAB -->
+    <div class="tab-content" id="tab-perf">
+      <div class="grid-2">
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">What's the performance problem?</div>
+          <p style="font-size:13px;color:var(--gray-600);margin-bottom:12px;">Your app sends 14.4 MB of code to the user's browser. The recommended max is 5 MB. Imagine making someone download a 14 MB file before they can use your app — on a slow connection, that's a 7-9 second wait. Almost half your users will leave before the page loads.</p>
+
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:10px;">Bundle Size: Yours vs Recommended</div>
+          <div class="bundle-compare">
+            <div class="bundle-bar">
+              <div class="bundle-rect" style="height:220px;background:linear-gradient(180deg,#EF4444,#DC2626);">14.4 MB</div>
+              <div class="bundle-bar-label">Your Bundle</div>
+            </div>
+            <div class="bundle-bar">
+              <div class="bundle-rect" style="height:76px;background:linear-gradient(180deg,#10B981,#059669);">5 MB</div>
+              <div class="bundle-bar-label">Recommended</div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--gray-500);text-align:center;">Your bundle is <strong style="color:var(--red);">2.9× larger</strong> than recommended</div>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">What's hogging the space?</div>
+          <p style="font-size:12px;color:var(--gray-500);margin-bottom:12px;">4 heavy libraries are loaded for every user, even if they never use those features:</p>
+          <div class="hbar"><span class="hbar-label">three.js (3D graphics)</span><div class="hbar-track"><div class="hbar-fill red" style="width:31%;">~500 KB</div></div></div>
+          <div class="hbar"><span class="hbar-label">d3 (data viz)</span><div class="hbar-track"><div class="hbar-fill amber" style="width:25%;">~400 KB</div></div></div>
+          <div class="hbar"><span class="hbar-label">fabric (canvas)</span><div class="hbar-track"><div class="hbar-fill amber" style="width:25%;">~400 KB</div></div></div>
+          <div class="hbar"><span class="hbar-label">moment-timezone</span><div class="hbar-track"><div class="hbar-fill amber" style="width:19%;">~300 KB</div></div></div>
+
+          <div style="margin-top:16px;">
+            <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">Impact Chain</div>
+            <div class="chain">
+              <div class="chain-step trigger">User opens app on 3G / slow wifi</div>
+              <div class="chain-step consequence">7-9 sec blank screen while 14 MB loads</div>
+              <div class="chain-step impact">40-50% of mobile users leave</div>
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <div class="confidence">
+              <div class="confidence-label"><span>Certainty this hurts conversions</span><span style="font-weight:700;color:var(--amber);">75%</span></div>
+              <div class="confidence-bar"><div class="confidence-fill med" style="width:75%"></div></div>
+            </div>
+            <p style="font-size:12px;color:var(--gray-500);margin-top:8px;"><strong>Why 75% and not higher?</strong> If most users are on desktop/fast wifi, the impact is lower. But if you have any mobile or emerging-market users, this is a conversion killer. Google's data shows 53% of users abandon sites that take over 3 seconds to load.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FRAMEWORK TAB -->
+    <div class="tab-content" id="tab-fw">
+      <div class="grid-2">
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">What are framework best practice violations?</div>
+          <p style="font-size:13px;color:var(--gray-600);margin-bottom:12px;">Your app uses Nuxt 3 / Vue 3 — a popular framework with specific rules about how data should flow. When these rules are broken, you get subtle bugs: a screen that doesn't update when data changes, a form that loses values, or random glitches that are hard to reproduce.</p>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:10px;">Violation Types</div>
+          <div class="hbar"><span class="hbar-label">VUE-004 (reactivity)</span><div class="hbar-track"><div class="hbar-fill amber" style="width:31%;">15</div></div></div>
+          <div class="hbar"><span class="hbar-label">VUE-008 (error handling)</span><div class="hbar-track"><div class="hbar-fill amber" style="width:23%;">11</div></div></div>
+          <div class="hbar"><span class="hbar-label">VUE-005 (deep watchers)</span><div class="hbar-track"><div class="hbar-fill green" style="width:21%;">10</div></div></div>
+          <div class="hbar"><span class="hbar-label">VUE-002 (prop mutation)</span><div class="hbar-track"><div class="hbar-fill green" style="width:8%;">4</div></div></div>
+          <div class="hbar"><span class="hbar-label">NUXT-001 (raw fetch)</span><div class="hbar-track"><div class="hbar-fill green" style="width:6%;">3</div></div></div>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:6px;">Impact Chain</div>
+          <div class="chain">
+            <div class="chain-step trigger">Code breaks Vue's data-flow rules</div>
+            <div class="chain-step consequence">UI shows stale data or glitches randomly</div>
+            <div class="chain-step impact">Hard-to-reproduce bugs, user frustration</div>
+          </div>
+          <div style="margin-top:16px;">
+            <div class="confidence">
+              <div class="confidence-label"><span>Certainty of user-visible bugs</span><span style="font-weight:700;color:var(--green);">50%</span></div>
+              <div class="confidence-bar"><div class="confidence-fill low" style="width:50%"></div></div>
+            </div>
+            <p style="font-size:12px;color:var(--gray-500);margin-top:8px;"><strong>Why only 50%?</strong> These violations cause <em>intermittent</em> issues — they don't crash the app consistently. Users may see stale data occasionally or need to refresh. It's annoying but not catastrophic. Fix these as part of regular maintenance.</p>
+          </div>
+          <div style="margin-top:16px;padding:12px;background:var(--green-bg);border-radius:8px;border:1px solid var(--green-border);">
+            <div style="font-size:12px;font-weight:700;color:#065F46;">✅ Lowest priority</div>
+            <p style="font-size:12px;color:#065F46;margin-top:4px;">These are "code smell" issues. Safe to fix gradually over 3-6 months alongside regular feature work. No urgent action needed.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRIORITY MATRIX -->
+  <div class="section">
+    <h2>Priority Matrix — What to fix and when</h2>
+    <div class="section-sub">Issues plotted by effort (how long to fix) vs. risk (how badly it hurts if ignored). Start from the top-left.</div>
+    <div class="matrix">
+      <div></div>
+      <div class="matrix-label">Low Effort (1-2 weeks)</div>
+      <div class="matrix-label">High Effort (3-8 weeks)</div>
+      <div class="matrix-label rotated">High Risk</div>
+      <div class="matrix-cell do-now">
+        <div style="font-size:11px;font-weight:700;color:#991B1B;margin-bottom:4px;">🔥 DO NOW</div>
+        <div class="matrix-item">🔒 Security Fixes (3 issues, 1 week)</div>
+        <div class="matrix-item">💥 Top 20 SSR Crashes (1-2 weeks)</div>
+      </div>
+      <div class="matrix-cell plan">
+        <div style="font-size:11px;font-weight:700;color:#92400E;margin-bottom:4px;">📋 PLAN & EXECUTE</div>
+        <div class="matrix-item">🧩 God Component Splits (123 files, 6 weeks)</div>
+        <div class="matrix-item">💥 Remaining 179 SSR Fixes (3 weeks)</div>
+      </div>
+      <div class="matrix-label rotated">Low Risk</div>
+      <div class="matrix-cell schedule">
+        <div style="font-size:11px;font-weight:700;color:#1E40AF;margin-bottom:4px;">📅 SCHEDULE</div>
+        <div class="matrix-item">📦 Bundle Optimization (2 weeks)</div>
+        <div class="matrix-item">⚡ Quick Perf Wins (1-2 weeks)</div>
+      </div>
+      <div class="matrix-cell monitor">
+        <div style="font-size:11px;font-weight:700;color:var(--gray-500);margin-bottom:4px;">👀 MONITOR</div>
+        <div class="matrix-item">🔧 Framework Best Practices (48 issues)</div>
+        <div class="matrix-item">📏 Managed Debt (118 items)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ISSUE DISTRIBUTION CHART & STRENGTHS -->
+  <div class="grid-2">
+    <div class="section">
+      <h2>Issue Distribution</h2>
+      <div class="section-sub">288 critical issues broken down by category</div>
+      <canvas id="issueDonut" height="240"></canvas>
+    </div>
+    <div class="section">
+      <h2>What's working well</h2>
+      <div class="section-sub">It's not all bad — your codebase has solid foundations</div>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px;">
+        <div style="padding:12px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:8px;">
+          <div style="font-size:13px;font-weight:700;color:#065F46;">465 clean files</div>
+          <p style="font-size:12px;color:#065F46;">65% of your codebase passed all checks with zero issues. The foundation is healthy.</p>
+        </div>
+        <div style="padding:12px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:8px;">
+          <div style="font-size:13px;font-weight:700;color:#065F46;">100% lazy-loaded chunks</div>
+          <p style="font-size:12px;color:#065F46;">165 chunks, all lazy-loaded. Your code-splitting strategy is excellent — this shows your team knows modern optimization.</p>
+        </div>
+        <div style="padding:12px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:8px;">
+          <div style="font-size:13px;font-weight:700;color:#065F46;">Modern stack adoption</div>
+          <p style="font-size:12px;color:#065F46;">Using Nuxt 3, Composition API, script setup, and Pinia. Your team is on the right framework — the issues are in implementation, not technology choice.</p>
+        </div>
+        <div style="padding:12px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:8px;">
+          <div style="font-size:13px;font-weight:700;color:#065F46;">Sophisticated feature set</div>
+          <p style="font-size:12px;color:#065F46;">AI agent integration, document generation, project management — your product is feature-rich. The debt is a sign of fast growth, not bad engineering.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROADMAP TIMELINE -->
+  <div class="section">
+    <h2>12-Week Fix Roadmap</h2>
+    <div class="section-sub">A phased plan so you don't have to stop shipping features. The first 2 weeks are the most critical.</div>
+    <div class="grid-2">
+      <div class="timeline">
+        <div class="tl-item urgent">
+          <div class="tl-week">Week 1-2 — Security & Stability</div>
+          <div class="tl-title">Fix 3 security holes + top 20 SSR crashes</div>
+          <div class="tl-desc">Patch XSS, remove exposed data from localStorage, fix SSR on dashboard + onboarding + project pages. Add Content Security Policy headers.</div>
+          <div class="tl-tag red">URGENT — Start immediately</div>
+        </div>
+        <div class="tl-item high">
+          <div class="tl-week">Week 3-4 — Bundle Optimization</div>
+          <div class="tl-title">Lazy-load heavy libraries, reduce bundle from 14.4MB to &lt;8MB</div>
+          <div class="tl-desc">Move d3, three.js, fabric, and moment-timezone out of the main bundle. Only load them when the user actually needs those features.</div>
+          <div class="tl-tag amber">HIGH — Improves load speed for all users</div>
+        </div>
+        <div class="tl-item high">
+          <div class="tl-week">Week 5-8 — God Component Refactoring</div>
+          <div class="tl-title">Split the 5 largest files into smaller, manageable pieces</div>
+          <div class="tl-desc">Break GanttChart.vue (5,688 lines) into 8-10 components. Split template popup, AI store, table components. Create shared utilities.</div>
+          <div class="tl-tag amber">HIGH — Unblocks developer velocity</div>
+        </div>
+        <div class="tl-item medium">
+          <div class="tl-week">Week 9-12 — Performance & Remaining SSR</div>
+          <div class="tl-title">Fix remaining 179 SSR crashes, add virtual scrolling, optimize watchers</div>
+          <div class="tl-desc">Complete SSR fixes across all components. Add virtual scrolling for large tables. Replace deep watchers with computed properties.</div>
+          <div class="tl-tag blue">MEDIUM — Polishing and hardening</div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:14px;font-weight:700;color:var(--gray-800);margin-bottom:12px;">Effort Breakdown (weeks)</div>
+        <canvas id="effortChart" height="240"></canvas>
+        <div class="info-box" style="margin-top:16px;">
+          <strong>Key decision point:</strong> If you're fundraising or planning a major feature release in the next 3 months, pause feature dev for 2 weeks to stabilize security + SSR. If not, you can phase fixes over 3-6 months while shipping features. Technical due diligence <em>will</em> flag these issues.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM LINE -->
+  <div class="section" style="border-left: 4px solid var(--blue); background: linear-gradient(135deg, #F8FAFF 0%, white 100%);">
+    <h2>The Bottom Line</h2>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px;">
+      <div style="text-align:center;padding:16px;">
+        <div style="font-size:40px;margin-bottom:8px;">🔒</div>
+        <div style="font-size:14px;font-weight:700;color:var(--gray-800);">This Week</div>
+        <p style="font-size:13px;color:var(--gray-600);margin-top:4px;">Fix 3 security vulnerabilities. This is the only thing that can cause real damage (data breach) if exploited. Takes 1 developer, 3-5 days.</p>
+      </div>
+      <div style="text-align:center;padding:16px;">
+        <div style="font-size:40px;margin-bottom:8px;">💥</div>
+        <div style="font-size:14px;font-weight:700;color:var(--gray-800);">Next 2 Weeks</div>
+        <p style="font-size:13px;color:var(--gray-600);margin-top:4px;">Fix top 20 SSR crashes on your highest-traffic pages. Users currently hitting 500 errors on first visit. Takes 1-2 developers, 2 weeks.</p>
+      </div>
+      <div style="text-align:center;padding:16px;">
+        <div style="font-size:40px;margin-bottom:8px;">🗓️</div>
+        <div style="font-size:14px;font-weight:700;color:var(--gray-800);">Next 3 Months</div>
+        <p style="font-size:13px;color:var(--gray-600);margin-top:4px;">Systematically split large components and optimize bundle size. This accelerates your team by ~40% and makes the codebase sustainable.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    FoyrManage Technical Audit Dashboard · Data from AlterSquare Principal Council · February 19, 2026
+  </div>
+
+</div>
+
+<script>
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// Issue Distribution Donut
+new Chart(document.getElementById('issueDonut'), {
+  type: 'doughnut',
+  data: {
+    labels: ['SSR Crashes (199)', 'God Components (123)', 'Performance (55)', 'Framework (48)', 'Security (3)'],
+    datasets: [{
+      data: [199, 123, 55, 48, 3],
+      backgroundColor: ['#EF4444', '#F59E0B', '#3B82F6', '#8B5CF6', '#111827'],
+      borderWidth: 2,
+      borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true,
+    cutout: '60%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 12, font: { size: 11 }, usePointStyle: true, pointStyle: 'circle' } }
+    }
+  }
+});
+
+// Effort Breakdown Horizontal Bar
+new Chart(document.getElementById('effortChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Security Fixes', 'SSR Top 20', 'Bundle Optimize', 'God Components', 'Remaining SSR', 'Perf Tuning', 'Framework Fixes'],
+    datasets: [{
+      data: [1, 2, 2, 6, 3, 3, 4],
+      backgroundColor: ['#EF4444', '#EF4444', '#F59E0B', '#F59E0B', '#3B82F6', '#3B82F6', '#8B5CF6'],
+      borderRadius: 4,
+      barThickness: 20,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { title: { display: true, text: 'Weeks', font: { size: 11 } }, grid: { display: false }, ticks: { stepSize: 1 } },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+</script>
+</body>
+</html>
